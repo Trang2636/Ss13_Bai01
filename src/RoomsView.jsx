@@ -21,6 +21,7 @@ export default function RoomsView({onBookRoom}) {
     }
 
     let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setError('');
 
@@ -29,7 +30,7 @@ export default function RoomsView({onBookRoom}) {
       params.set('minCapacity', String(minCapacityValue));
     }
 
-    fetch(`/api/rooms?${params.toString()}`)
+    fetch(`/api/rooms?${params.toString()}`, {signal: controller.signal})
       .then(async (response) => {
         const data = await response.json().catch(() => null);
         if (!response.ok) {
@@ -41,7 +42,10 @@ export default function RoomsView({onBookRoom}) {
         if (!cancelled) setRooms(Array.isArray(data) ? data : []);
       })
       .catch((err) => {
-        if (!cancelled) setError(err.message);
+        if (!cancelled && err.name !== 'AbortError') {
+          setRooms([]);
+          setError(err.message);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -49,6 +53,7 @@ export default function RoomsView({onBookRoom}) {
 
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [date, capacityCheck.valid, minCapacityValue]);
 
@@ -78,21 +83,22 @@ export default function RoomsView({onBookRoom}) {
             placeholder="Tất cả"
             aria-label="Lọc theo số người dự họp"
             aria-invalid={Boolean(validationError)}
+            aria-describedby={activeError ? 'rooms-filter-error' : undefined}
             className={`capacity-input ${validationError ? 'input-error' : ''}`}
           />
         </label>
       </div>
 
       {activeError && (
-        <p className="feedback error filter-feedback" role="alert">
+        <p id="rooms-filter-error" className="feedback error filter-feedback" role="alert">
           {activeError}
         </p>
       )}
 
-      {!validationError &&
+      {!activeError &&
         (loading ? (
           <p className="muted-text">Đang tải danh sách phòng...</p>
-        ) : !error && rooms.length === 0 ? (
+        ) : rooms.length === 0 ? (
           <p className="empty-state">
             {minCapacityValue !== null
               ? `Không có phòng họp nào chứa được từ ${minCapacityValue} người trở lên.`

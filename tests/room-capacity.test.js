@@ -26,6 +26,15 @@ describe('parseMinCapacity', () => {
       assert.ok(result.error.length > 0);
     }
   });
+
+  it('rejects integers exceeding Number.MAX_SAFE_INTEGER with a clear message', () => {
+    for (const raw of ['9007199254740992', '999999999999999999999']) {
+      const result = parseMinCapacity(raw);
+      assert.equal(result.valid, false);
+      assert.equal(result.value, null);
+      assert.match(result.error, /quá lớn/i);
+    }
+  });
 });
 
 describe('GET /api/rooms capacity filter', () => {
@@ -47,6 +56,10 @@ describe('GET /api/rooms capacity filter', () => {
     const emptyRes = await server.api('/api/rooms?date=2027-03-15&minCapacity=');
     assert.equal(emptyRes.status, 200);
     assert.equal(emptyRes.body.length, 3);
+
+    const spacesRes = await server.api('/api/rooms?date=2027-03-15&minCapacity=%20%20');
+    assert.equal(spacesRes.status, 200);
+    assert.equal(spacesRes.body.length, 3);
   });
 
   it('filters rooms by minCapacity (e.g., 8 returns rooms with capacity >= 8)', async () => {
@@ -102,5 +115,15 @@ describe('GET /api/rooms capacity filter', () => {
 
     const health = await server.api('/api/health');
     assert.equal(health.status, 200);
+  });
+
+  it('returns 400 when minCapacity exceeds MAX_SAFE_INTEGER or is duplicated', async () => {
+    const overflow = await server.api('/api/rooms?date=2027-03-15&minCapacity=9007199254740992');
+    assert.equal(overflow.status, 400);
+    assert.match(overflow.body.error, /quá lớn/i);
+
+    const duplicate = await server.api('/api/rooms?date=2027-03-15&minCapacity=8&minCapacity=abc');
+    assert.equal(duplicate.status, 400);
+    assert.ok(duplicate.body.error.length > 0);
   });
 });

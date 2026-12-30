@@ -14,7 +14,14 @@ export function parseMinCapacity(raw) {
     };
   }
   const parsed = Number(trimmed);
-  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+  if (!Number.isSafeInteger(parsed)) {
+    return {
+      valid: false,
+      value: null,
+      error: 'Số người dự họp quá lớn.',
+    };
+  }
+  if (parsed < 1) {
     return {
       valid: false,
       value: null,
